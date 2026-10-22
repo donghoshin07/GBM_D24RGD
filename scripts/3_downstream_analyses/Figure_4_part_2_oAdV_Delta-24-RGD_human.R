@@ -1,5 +1,5 @@
 # ==============================================================================
-# Figure 4 analysis using Delta-24-RGD data
+# Figures 4 and S5 analysis using Delta-24-RGD data
 # ==============================================================================
 
 # Expects this script to be located in: /scripts/3_downstream_analyses
@@ -2678,5 +2678,365 @@ save_pdf(
   "../../plots/Fig4_Triad_Distance_Enrichment.pdf",
   p_triad_distance,
   1.4 * P_Width,
+  P_Height
+)
+
+# ============================================================
+# Tracked clonotype T/NK cells: in triad vs outside triads
+# ============================================================
+
+# Tracked clonotype T/NK cells only
+triad_tcell_prog <- t_meta %>%
+  
+  dplyr::filter(
+    Tracked_Clonotype
+  ) %>%
+  
+  dplyr::left_join(
+    
+    tcell_niche %>%
+      
+      dplyr::select(
+        cell,
+        Specific_Niche
+      ),
+    
+    by = "cell"
+    
+  ) %>%
+  
+  dplyr::filter(
+    !is.na(Specific_Niche)
+  ) %>%
+  
+  dplyr::mutate(
+    Triad = Specific_Niche == "In triad"
+  )
+
+message("\nTracked clonotype T/NK cells:")
+print(table(triad_tcell_prog$Triad))
+
+# Expression matrix
+genes_use <- intersect(
+  
+  unique(
+    unlist(T_MODULES)
+  ),
+  
+  rownames(xe_global)
+  
+)
+
+expr_df <- FetchData(
+  
+  xe_global,
+  
+  vars = genes_use,
+  
+  cells = triad_tcell_prog$cell,
+  
+  layer = "data"
+  
+) %>%
+  
+  tibble::rownames_to_column(
+    "cell"
+  )
+
+triad_tcell_prog <- triad_tcell_prog %>%
+  
+  dplyr::left_join(
+    expr_df,
+    by = "cell"
+  )
+
+# Module scores
+for (mod in names(T_MODULES)) {
+  
+  g <- intersect(
+    T_MODULES[[mod]],
+    colnames(triad_tcell_prog)
+  )
+  
+  if (length(g) < 2)
+    next
+  
+  triad_tcell_prog[[mod]] <-
+    
+    as.numeric(
+      
+      scale(
+        
+        rowMeans(
+          
+          triad_tcell_prog[
+            ,
+            g,
+            drop = FALSE
+          ],
+          
+          na.rm = TRUE
+          
+        )
+        
+      )
+      
+    )
+  
+}
+
+# Mixed-effects analysis
+triad_tcell_results <- list()
+
+for (mod in names(T_MODULES)) {
+  
+  if (!mod %in% colnames(triad_tcell_prog))
+    next
+  
+  dat <- triad_tcell_prog %>%
+    
+    dplyr::filter(
+      !is.na(.data[[mod]])
+    ) %>%
+    
+    dplyr::mutate(
+      
+      Module_Score =
+        .data[[mod]],
+      
+      Triad =
+        factor(
+          Triad,
+          levels = c(
+            FALSE,
+            TRUE
+          )
+        )
+      
+    )
+  
+  fit <- tryCatch(
+    
+    lmer(
+      
+      Module_Score ~
+        
+        Triad +
+        
+        (1 | sample_id/FOV),
+      
+      data = dat
+      
+    ),
+    
+    error = function(e) NULL
+    
+  )
+  
+  if (is.null(fit))
+    next
+  
+  coef_tab <- summary(fit)$coefficients
+  
+  coef_name <- grep(
+    "^Triad",
+    rownames(coef_tab),
+    value = TRUE
+  )[1]
+  
+  if (length(coef_name) == 0 ||
+      is.na(coef_name))
+    next
+  
+  triad_tcell_results[[mod]] <-
+    
+    data.frame(
+      
+      Module = mod,
+      
+      Beta =
+        coef_tab[
+          coef_name,
+          "Estimate"
+        ],
+      
+      SE =
+        coef_tab[
+          coef_name,
+          "Std. Error"
+        ],
+      
+      P =
+        coef_tab[
+          coef_name,
+          "Pr(>|t|)"
+        ],
+      
+      stringsAsFactors = FALSE
+      
+    )
+  
+}
+
+triad_tcell_results <-
+  
+  bind_rows(
+    triad_tcell_results
+  )
+
+if (nrow(triad_tcell_results) == 0) {
+  
+  stop(
+    "No valid module models were fitted."
+  )
+  
+}
+
+triad_tcell_results <-
+  
+  triad_tcell_results %>%
+  
+  dplyr::mutate(
+    
+    FDR =
+      p.adjust(
+        P,
+        method = "BH"
+      ),
+    
+    CI_Low =
+      Beta - 1.96 * SE,
+    
+    CI_High =
+      Beta + 1.96 * SE,
+    
+    Sig = case_when(
+      
+      FDR < 0.001 ~ "***",
+      
+      FDR < 0.01 ~ "**",
+      
+      FDR < 0.05 ~ "*",
+      
+      TRUE ~ ""
+      
+    )
+    
+  )
+
+write.csv(
+  
+  triad_tcell_results,
+  
+  "../../output/FigS5_Tracked_Clonotype_InTriad_vs_Outside_Modules.csv",
+  
+  row.names = FALSE
+  
+)
+
+print(triad_tcell_results)
+
+# Forest plot
+triad_tcell_results$Module <- factor(
+  
+  triad_tcell_results$Module,
+  
+  levels = rev(c(
+    "Stemness",
+    "Cytotoxicity",
+    "Exhaustion",
+    "Regulatory T"
+  ))
+  
+)
+
+star_x <- max(
+  triad_tcell_results$CI_High,
+  na.rm = TRUE
+) + 0.10
+
+p_triad_tcell_modules <-
+  
+  ggplot(
+    triad_tcell_results,
+    aes(
+      x = Beta,
+      y = Module
+    )
+  ) +
+  
+  geom_vline(
+    xintercept = 0,
+    linetype = 2,
+    colour = "grey70"
+  ) +
+  
+  geom_errorbarh(
+    
+    aes(
+      xmin = CI_Low,
+      xmax = CI_High
+    ),
+    
+    height = 0.15,
+    
+    linewidth = 0.7
+    
+  ) +
+  
+  geom_point(
+    
+    shape = 23,
+    
+    size = 3,
+    
+    fill = "#377EB8",
+    
+    colour = "black"
+    
+  ) +
+  
+  geom_text(
+    
+    aes(
+      x = star_x,
+      label = Sig
+    ),
+    
+    size = pt_size / 2
+    
+  ) +
+  
+  coord_cartesian(
+    clip = "off"
+  ) +
+  
+  labs(
+    
+    x =
+      "T/NK module score difference\n(in-triad vs outside-triad tracked clonotypes)",
+    
+    y = NULL
+    
+  ) +
+  
+  theme_fig() +
+  
+  theme(
+    
+    plot.margin =
+      margin(
+        5,
+        12,
+        5,
+        5
+      )
+    
+  )
+
+save_pdf(
+  "../../plots/FigS5_Tracked_Clonotype_InTriad_vs_Outside_Modules.pdf",
+  p_triad_tcell_modules,
+  P_Width,
   P_Height
 )
