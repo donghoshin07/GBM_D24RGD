@@ -1826,6 +1826,103 @@ write.csv(
   row.names = FALSE
 )
 
+plot_order <- c(
+  "Inflammatory chemokine",
+  "Stemness",
+  "Lymphoid organization"
+)
+
+plot_os_df <- module_os_df %>%
+  dplyr::filter(Module %in% plot_order) %>%
+  dplyr::mutate(
+    Module = factor(
+      Module,
+      levels = plot_order
+    )
+  )
+
+label_df <- os_results %>%
+  dplyr::mutate(
+    Module = factor(
+      Module,
+      levels = plot_order
+    ),
+    Label = sprintf(
+      "atop(rho == %.2f, italic(P) == %.3f)",
+      Rho,
+      P
+    )
+  ) %>%
+  dplyr::left_join(
+    plot_os_df %>%
+      dplyr::group_by(Module) %>%
+      dplyr::summarise(
+        x = min(Module_Score, na.rm = TRUE),
+        y = max(OS_months, na.rm = TRUE),
+        .groups = "drop"
+      ),
+    by = "Module"
+  )
+
+p_module_os <- ggplot(
+  plot_os_df,
+  aes(
+    Module_Score,
+    OS_months
+  )
+) +
+  
+  geom_point(
+    size = 1.8,
+    colour = "black"
+  ) +
+  
+  geom_smooth(
+    method = "lm",
+    se = FALSE,
+    linetype = "dashed",
+    linewidth = 0.3,
+    colour = "black"
+  ) +
+  
+  geom_text(
+    data = label_df,
+    aes(
+      x = x,
+      y = y,
+      label = Label
+    ),
+    inherit.aes = FALSE,
+    parse = TRUE,
+    hjust = 0,
+    vjust = 1,
+    size = pt_size / 2.2
+  ) +
+  
+  facet_wrap(
+    ~ Module,
+    nrow = 1,
+    scales = "free_x"
+  ) +
+  
+  scale_y_continuous(
+    expand = expansion(mult = c(0.05, 0.15))
+  ) +
+  
+  theme_fig() +
+  
+  labs(
+    x = "Mean triad module score",
+    y = "OS (months)"
+  )
+
+save_pdf(
+  "../../plots/FigS3_Triad_Module_OS.pdf",
+  p_module_os,
+  2.4 * P_Width,
+  P_Height
+)
+
 # ============================================================
 # Myeloid subtype analysis for triads
 # ============================================================
