@@ -1,5 +1,5 @@
 # ==============================================================================
-# Figures 6 and S5 analyses using hamster Delta-24-RGD data
+# Figures 6 and S6 analyses using hamster Delta-24-RGD data
 # ==============================================================================
 
 # Expects this script to be located in: /scripts/3_downstream_analyses
@@ -1102,7 +1102,7 @@ final_panel <-
   )
 
 save_pdf(
-  "../../plots/FigS5_UMAPs.pdf",
+  "../../plots/FigS6_UMAPs.pdf",
   final_panel,
   2.5 * P_Width,
   P_Height
@@ -3039,7 +3039,7 @@ p_dot <- ggplot(
   )
 
 save_pdf(
-  "../../plots/FigS5_DotPlot_CellTypeMarkers.pdf",
+  "../../plots/FigS6_DotPlot_CellTypeMarkers.pdf",
   p_dot,
   2 * P_Width,
   P_Height
