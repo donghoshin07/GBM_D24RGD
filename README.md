@@ -5,3 +5,14 @@ Analysis code for: Clinical response to glioma virotherapy is linked to immune o
 
 paper doi: https://doi.org/10.1016/j.ccell.2026.11.009
 
+## Repository structure
+
+## Data availability
+- Clinical data: https://doi.org/10.1200/JCO.2017.75.8219
+- TCR sequencing: [GSE330794](http://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE330794)
+- Xenium spatial transcriptomics: [GSE330794](http://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE330794)
+
+## Contacts
+- Code author: Dong Ho Shin (dshin4@mdanderson.org)
+- Corresponding authors: Dong Ho Shin (dshin4@mdanderson.org); Frederick Lang (flang@mdanderson.org); Candelaria Gomez-Manzano (cmanzano@mdanderson.org); Juan Fueyo (jfueyo@mdanderson.org)
+- Lead contact: Juan Fueyo (jfueyo@mdanderson.org)
